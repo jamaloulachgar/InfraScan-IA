@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Alternatif - Détection de Fuites</title>
+    <link href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            background: #f7fafd;
+            margin: 0;
+            color: #222;
+        }
+        header {
+            background: #1976d2;
+            color: #fff;
+            padding: 1.5rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .header-title {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .header-actions {
+            display: flex;
+            gap: 1rem;
+        }
+        .header-actions a {
+            color: #fff;
+            text-decoration: none;
+            font-weight: 500;
+            background: #1565c0;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        .header-actions a:hover {
+            background: #0d47a1;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(25, 118, 210, 0.07);
+        }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+        .chart-card {
+            background: #f3f7fb;
+            border-radius: 10px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(25, 118, 210, 0.04);
+        }
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #1976d2;
+        }
+        @media (max-width: 700px) {
+            .container {
+                padding: 1rem;
+            }
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-title">Dashboard Alternatif - Détection de Fuites</div>
+        <div class="header-actions">
+            <a href="/dashboard">Dashboard Principal</a>
+            <a href="/logout">Déconnexion</a>
+        </div>
+    </header>
+    <div class="container">
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-title">Répartition Anomalies / Normales</div>
+                <canvas id="pieAnomalies"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Anomalies par Mois</div>
+                <canvas id="barMensuel"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Histogramme des Débits</div>
+                <canvas id="histogramDebit"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Probabilité de Fuite (si disponible)</div>
+                <canvas id="lineProba"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Probabilité de fuite prédite & anomalies</div>
+                <canvas id="probaFuitePredictiveChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Pie chart Anomalies/Normales
+        fetch('/api/stats').then(r => r.json()).then(stats => {
+            const ctxPie = document.getElementById('pieAnomalies').getContext('2d');
+            new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Anomalies', 'Normales'],
+                    datasets: [{
+                        data: [stats.anomalies_detectees, stats.mesures_normales],
+                        backgroundColor: ['#e53935', '#43a047'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        });
+
+        // Bar chart anomalies mensuelles
+        fetch('/api/anomalies-mensuelles').then(r => r.json()).then(data => {
+            const ctxBar = document.getElementById('barMensuel').getContext('2d');
+            new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: data.mois,
+                    datasets: [{
+                        label: '% Anomalies',
+                        data: data.proportions,
+                        backgroundColor: '#1976d2',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: { beginAtZero: true, max: 100 }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        });
+
+        // Histogramme des débits
+        fetch('/api/anomalies').then(r => r.json()).then(data => {
+            // Calculer les bins pour l'histogramme
+            const debits = data.debits;
+            const bins = 15;
+            const min = Math.min(...debits);
+            const max = Math.max(...debits);
+            const step = (max - min) / bins;
+            let hist = Array(bins).fill(0);
+            debits.forEach(v => {
+                let idx = Math.floor((v - min) / step);
+                if (idx === bins) idx = bins - 1;
+                hist[idx]++;
+            });
+            const labels = Array.from({length: bins}, (_, i) => (min + i*step).toFixed(1));
+            const ctxHist = document.getElementById('histogramDebit').getContext('2d');
+            new Chart(ctxHist, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Nombre de mesures',
+                        data: hist,
+                        backgroundColor: '#ffa726',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: { beginAtZero: true }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        });
+
+        // Courbe des probabilités de fuite
+        fetch('/api/probabilites').then(r => r.json()).then(data => {
+            const ctxLine = document.getElementById('lineProba').getContext('2d');
+            new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: data.timestamps,
+                    datasets: [{
+                        label: 'Probabilité de fuite',
+                        data: data.probabilites,
+                        borderColor: '#e53935',
+                        backgroundColor: 'rgba(229,57,53,0.1)',
+                        tension: 0.2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: { beginAtZero: true, max: 1 }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }).catch(() => {
+            document.getElementById('lineProba').parentElement.innerHTML = '<em>Probabilités de fuite non disponibles.</em>';
+        });
+
+        // Probabilité de fuite prédictive & anomalies
+        fetch('/api/proba-fuite-predictive').then(r => r.json()).then(data => {
+            if (data.error) {
+                document.getElementById('probaFuitePredictiveChart').parentElement.innerHTML = '<em>' + data.error + '</em>';
+                return;
+            }
+            const ctx = document.getElementById('probaFuitePredictiveChart').getContext('2d');
+            // Points d'anomalies pour scatter
+            const anomalyPoints = data.timestamps
+                .map((t, i) => data.anomalies[i] ? {x: t, y: data.proba_fuite[i]} : null)
+                .filter(x => x);
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.timestamps,
+                    datasets: [
+                        {
+                            label: 'Probabilité de fuite',
+                            data: data.proba_fuite,
+                            borderColor: '#1976d2',
+                            backgroundColor: 'rgba(25,118,210,0.08)',
+                            tension: 0.2,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Anomalies',
+                            data: anomalyPoints,
+                            type: 'scatter',
+                            backgroundColor: '#e53935',
+                            pointRadius: 5,
+                            showLine: false
+                        },
+                        {
+                            label: "Seuil d'alerte (0.7)",
+                            data: Array(data.timestamps.length).fill(0.7),
+                            borderColor: '#ff9800',
+                            borderDash: [5,5],
+                            pointRadius: 0,
+                            fill: false,
+                            type: 'line'
+                        }
+                    ]
+                },
+                options: {
+                    scales: {
+                        y: { beginAtZero: true, max: 1 }
+                    },
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        });
+    </script>
+</body>
+</html> 

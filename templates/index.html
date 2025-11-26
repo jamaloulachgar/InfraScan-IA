@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Détection de Fuites d'Eau</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .logout-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 10px 20px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .user-info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card i {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+
+        .stat-card h3 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .stat-card p {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .chart-container h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.3rem;
+        }
+
+        .anomalies-list {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .anomalies-list h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.3rem;
+        }
+
+        .anomaly-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .anomaly-item.high-risk {
+            border-left-color: #dc3545;
+            background: #fff5f5;
+        }
+
+        .anomaly-item.medium-risk {
+            border-left-color: #ffc107;
+            background: #fffbf0;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-tint"></i> Dashboard Détection de Fuites</h1>
+            <p>Système de surveillance et d'analyse des anomalies de débit d'eau</p>
+            <a href="/calcul-anomalies" style="display: inline-block; background: rgba(255,255,255,0.2); color: white; padding: 10px 20px; text-decoration: none; border-radius: 25px; margin-top: 15px; backdrop-filter: blur(10px);">
+                <i class="fas fa-calculator"></i> Voir le calcul du taux d'anomalies
+            </a>
+            <a href="/logout" class="logout-btn">Se déconnecter</a>
+            <div class="user-info">Utilisateur connecté</div>
+            <nav style="display: flex; gap: 1rem; align-items: center;">
+                <a href="/dashboard-alternatif" style="background: #1976d2; color: #fff; padding: 0.5rem 1rem; border-radius: 5px; text-decoration: none; font-weight: 500; transition: background 0.2s;">Dashboard Alternatif</a>
+            </nav>
+        </div>
+
+        <!-- Statistiques globales -->
+        <div class="stats-grid" id="stats-grid">
+            <div class="loading">Chargement des statistiques...</div>
+        </div>
+
+        <!-- Graphiques -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3><i class="fas fa-chart-line"></i> Évolution des débits et anomalies</h3>
+                <canvas id="debitChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3><i class="fas fa-chart-bar"></i> Anomalies par mois</h3>
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Probabilités de fuite -->
+        <div class="chart-container" id="proba-container" style="display: none;">
+            <h3><i class="fas fa-exclamation-triangle"></i> Probabilités de fuite</h3>
+            <canvas id="probaChart"></canvas>
+        </div>
+
+        <!-- Liste des anomalies récentes -->
+        <div class="anomalies-list">
+            <h3><i class="fas fa-exclamation-circle"></i> Anomalies récentes</h3>
+            <div id="anomalies-list">
+                <div class="loading">Chargement des anomalies...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales pour les graphiques
+        let debitChart, monthlyChart, probaChart;
+
+        // Charger les statistiques
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                if (stats.error) {
+                    throw new Error(stats.error);
+                }
+
+                const statsGrid = document.getElementById('stats-grid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card">
+                        <i class="fas fa-chart-bar"></i>
+                        <h3>${stats.total_mesures.toLocaleString()}</h3>
+                        <p>Total des mesures</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <h3>${stats.anomalies_detectees.toLocaleString()}</h3>
+                        <p>Anomalies détectées</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-percentage"></i>
+                        <h3>${stats.pourcentage_anomalies}%</h3>
+                        <p>Taux d'anomalies</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-tachometer-alt"></i>
+                        <h3>${stats.debit_moyen}</h3>
+                        <p>Débit moyen</p>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('stats-grid').innerHTML = 
+                    `<div class="error">Erreur: ${error.message}</div>`;
+            }
+        }
+
+        // Charger le graphique des débits
+        async function loadDebitChart() {
+            try {
+                const response = await fetch('/api/anomalies');
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                const ctx = document.getElementById('debitChart').getContext('2d');
+                
+                if (debitChart) {
+                    debitChart.destroy();
+                }
+
+                debitChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: data.timestamps,
+                        datasets: [{
+                            label: 'Débit',
+                            data: data.debits,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            borderWidth: 2,
+                            fill: false
+                        }, {
+                            label: 'Anomalies',
+                            data: data.anomaly_points.map(point => point.debit),
+                            backgroundColor: '#dc3545',
+                            borderColor: '#dc3545',
+                            pointRadius: 6,
+                            pointHoverRadius: 8,
+                            type: 'scatter'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: true,
+                                text: 'Évolution des débits dans le temps'
+                            }
+                        },
+                        scales: {
+                            x: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: 'Date'
+                                }
+                            },
+                            y: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: 'Débit'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                document.getElementById('debitChart').parentElement.innerHTML += 
+                    `<div class="error">Erreur: ${error.message}</div>`;
+                console.error('Erreur lors du chargement du graphique des débits:', error);
+            }
+        }
+
+        // Charger le graphique mensuel
+        async function loadMonthlyChart() {
+            try {
+                const response = await fetch('/api/anomalies-mensuelles');
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                const ctx = document.getElementById('monthlyChart').getContext('2d');
+                
+                if (monthlyChart) {
+                    monthlyChart.destroy();
+                }
+
+                monthlyChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: data.mois,
+                        datasets: [{
+                            label: 'Proportion d\'anomalies (%)',
+                            data: data.proportions,
+                            backgroundColor: 'rgba(255, 193, 7, 0.8)',
+                            borderColor: '#ffc107',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: true,
+                                text: 'Proportion d\'anomalies par mois'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Proportion (%)'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                document.getElementById('monthlyChart').parentElement.innerHTML += 
+                    `<div class="error">Erreur: ${error.message}</div>`;
+                console.error('Erreur lors du chargement du graphique mensuel:', error);
+            }
+        }
+
+        // Charger le graphique des probabilités
+        async function loadProbaChart() {
+            try {
+                const response = await fetch('/api/probabilites');
+                const data = await response.json();
+                
+                if (data.error) {
+                    if (response.status === 404) {
+                        // Probabilités non disponibles, masquer le conteneur
+                        document.getElementById('proba-container').style.display = 'none';
+                        return;
+                    }
+                    throw new Error(data.error);
+                }
+
+                document.getElementById('proba-container').style.display = 'block';
+                const ctx = document.getElementById('probaChart').getContext('2d');
+                
+                if (probaChart) {
+                    probaChart.destroy();
+                }
+
+                probaChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: data.timestamps,
+                        datasets: [{
+                            label: 'Probabilité de fuite',
+                            data: data.probabilites,
+                            borderColor: '#dc3545',
+                            backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                            borderWidth: 2,
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: true,
+                                text: 'Probabilité de fuite dans le temps'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 1,
+                                title: {
+                                    display: true,
+                                    text: 'Probabilité'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                document.getElementById('probaChart').parentElement.innerHTML += 
+                    `<div class="error">Erreur: ${error.message}</div>`;
+                console.error('Erreur lors du chargement du graphique des probabilités:', error);
+            }
+        }
+
+        // Charger les anomalies récentes
+        async function loadRecentAnomalies() {
+            try {
+                const response = await fetch('/api/recent-anomalies');
+                const anomalies = await response.json();
+                
+                if (anomalies.error) {
+                    throw new Error(anomalies.error);
+                }
+
+                const anomaliesList = document.getElementById('anomalies-list');
+                
+                if (anomalies.length === 0) {
+                    anomaliesList.innerHTML = '<p>Aucune anomalie récente détectée</p>';
+                    return;
+                }
+
+                anomaliesList.innerHTML = anomalies.map(anomaly => `
+                    <div class="anomaly-item ${anomaly.seuil_depasse ? 'high-risk' : 'medium-risk'}">
+                        <div>
+                            <strong>${anomaly.timestamp}</strong>
+                            <br>
+                            <small>Débit: ${anomaly.debit}</small>
+                        </div>
+                        <div>
+                            <i class="fas ${anomaly.seuil_depasse ? 'fa-exclamation-triangle' : 'fa-exclamation-circle'}"></i>
+                            <span>${anomaly.seuil_depasse ? 'Risque élevé' : 'Risque modéré'}</span>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                document.getElementById('anomalies-list').innerHTML = 
+                    `<div class="error">Erreur: ${error.message}</div>`;
+            }
+        }
+
+        // Initialiser l'application
+        async function initApp() {
+            // Afficher les informations de l'utilisateur
+            displayUserInfo();
+            
+            await Promise.all([
+                loadStats(),
+                loadDebitChart(),
+                loadMonthlyChart(),
+                loadProbaChart(),
+                loadRecentAnomalies()
+            ]);
+        }
+
+        // Afficher les informations de l'utilisateur
+        function displayUserInfo() {
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            const userInfo = document.querySelector('.user-info');
+            
+            if (user.username) {
+                userInfo.innerHTML = `<i class="fas fa-user"></i> ${user.username}`;
+            } else {
+                userInfo.innerHTML = '<i class="fas fa-user"></i> Utilisateur';
+            }
+        }
+
+        // Gérer la déconnexion
+        document.querySelector('.logout-btn').addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            // Effacer les données locales
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+            
+            // Rediriger vers la page de connexion
+            window.location.href = '/logout';
+        });
+
+        // Démarrer l'application
+        document.addEventListener('DOMContentLoaded', initApp);
+
+        // Actualiser les données toutes les 5 minutes
+        setInterval(initApp, 300000);
+    </script>
+</body>
+</html> 
